@@ -448,13 +448,19 @@ const PANEL_NAME={base:'Base',qpeak:'Q.Peak DUO BLK 410',qtron:'Q.Tron BLK 430',
 // Volt-paid referral) on the Participate & Credit Human & Sungage column, now Silfab + Tesla
 // inverter at $2.15 SFL / $2.05 CFL. Modelled as part of this window: outside it, or with any
 // other panel, Participate stays on its regular 2.20 / 2.10 (REGIONS).
-const PROMO_BF={from:'2026-11-17',to:'2026-11-30',
+// Adder Sheet 11/17/2026 (revised, shared 2026-12-07): the SFL LightReach disclaimer now reads
+// 11/17-12/15; CFL LightReach and Participate (both regions) still end 11/30. So the end date
+// is per financing company and region (PROMO_BF.to[k][region]).
+const PROMO_BF={from:'2026-11-17',to:{lightreach:{SFL:'2026-12-15',CFL:'2026-11-30'},pch:{SFL:'2026-11-30',CFL:'2026-11-30'}},
   redline:{lightreach:{silfab:{SFL:1.75,CFL:1.65},sirius:{SFL:1.80,CFL:1.70}},
            pch:{silfab:{SFL:2.15,CFL:2.05}}}};
 const promoCombo=(k,p)=>!!PROMO_BF.redline[k]?.[p];
 function todayISO(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
-function promoActive(){const t=todayISO();return t>=PROMO_BF.from&&t<=PROMO_BF.to;}
-function promoRedline(k,p){if(!promoCombo(k,p)||!promoActive())return null;const v=PROMO_BF.redline[k][p][region];return v===undefined?null:v;}
+function promoTo(k){return PROMO_BF.to[k]?.[region]||'2026-11-30';}
+function promoActive(k){const t=todayISO();return t>=PROMO_BF.from&&t<=promoTo(k);}
+// "11/17-12/15" for the notes on the card.
+function promoWindow(k){const f=d=>d.slice(5,7)+'/'+d.slice(8,10);return f(PROMO_BF.from)+'-'+f(promoTo(k));}
+function promoRedline(k,p){if(!promoCombo(k,p)||!promoActive(k))return null;const v=PROMO_BF.redline[k][p][region];return v===undefined?null:v;}
 // Tesla inverter count for the Silfab + Tesla combo: design (Aurora) vs HIA use different breaks.
 function teslaInvDesign(W){return W>10560?2:1;}
 function teslaInvHIA(W){return W>=15000?2:1;}
@@ -465,7 +471,9 @@ const SURF_NAME={shingle:'Shingle',tile:'Tile',flat:'Flat'};
 // inside Contract x W like the battery, so each one nets its redline out of the commission.
 const ADDON={
   exp   :{label:'Powerwall 3 Expansion Pack', first:8500, addl:8500, cap:null},   // cap TBC in the sheet
-  enph5p:{label:'Enphase IQ 5P',              first:10000,addl:5000, cap:18000},  // Adder Sheet 10/16 & 11/17/2026 (was 9,350/6,850); $18,000 PER BATTERY
+  enph5p:{label:'Enphase IQ 5P',              first:10000,addl:5000, cap:14000},  // Adder Sheet 10/16/2026 (was 9,350/6,850); cap $14,000 PER BATTERY since 11/17/2026 (was 18,000)
+  enph10c:{label:'Enphase IQ 10C',            first:13300,addl:7500, cap:18000},  // Adder Sheet 11/17/2026 "Enphase 10C (10 kWh)": 13,300 first / 7,500 each add'l; $18,000 PER BATTERY
+  franklin:{label:'FranklinWH aPower 2',      first:17000,addl:17000,cap:22000},  // Adder Sheet 11/17/2026: aPower 2 15 kWh AC-coupled (APR-10K15V2-US), alt / retrofit. One redline only (17,000) -> same for each add'l; $22,000 PER BATTERY
   span  :{label:'Span Panel',                 first:8000, addl:8000, cap:15000}   // $15,000 PER SPAN
 };
 const ADDON_KEYS=Object.keys(ADDON);
@@ -483,7 +491,7 @@ const permitAllowance=k=>(k==='tesla'||k==='teslapw3')?3000:1000;
 const BATT_PRICE_CAP=18000; // Adder Sheet 08262026 — $18,000 PER BATTERY, PW3 Expansion units included (Jorge 2026-11-11); compared against CAP x (Quantity + Expansion qty)
 const SOLAR_PRICE_CAP=3.50; // Adder Sheet 08262026 — $3.50/W max solar price (excluding adders, battery and DF)
 const LEASE_KEYS=['lightreach','skylight','enfin','pch']; // lease + pre-paid lease: Q.Peak base panel
-const FIELD_NAMES=['size','offset','prod','cons','panel','mount','surface','mkw_shingle','mkw_tile','mkw_flat','dirt','hard','septic','battType','battQty','battPrice','rebate','permit','si','expQty','expPrice','expR1','expRA','enph5pQty','enph5pPrice','enph5pR1','enph5pRA','spanQty','spanPrice','spanR1','spanRA','ns_hvac','ns_fence','ns_gutters','ns_water','ns_doors','ns_roof','ns_otherval','ns_otherlbl'];
+const FIELD_NAMES=['size','offset','prod','cons','panel','mount','surface','mkw_shingle','mkw_tile','mkw_flat','dirt','hard','septic','battType','battQty','battPrice','rebate','permit','si','expQty','expPrice','expR1','expRA','enph5pQty','enph5pPrice','enph5pR1','enph5pRA','enph10cQty','enph10cPrice','enph10cR1','enph10cRA','franklinQty','franklinPrice','franklinR1','franklinRA','spanQty','spanPrice','spanR1','spanRA','ns_hvac','ns_fence','ns_gutters','ns_water','ns_doors','ns_roof','ns_otherval','ns_otherlbl'];
 
 let region='SFL';
 // instances: array of {id, k} — id is unique, k is the option key
@@ -520,9 +528,17 @@ function panelDisplay(k,p){return p==='base'?basePanelName(k):PANEL_NAME[p];}
 // the Powerwall 3 like the Tesla PW3 column (11,000 / 9,000) and mark the Enphase 10C N/A.
 const BATT_TESLA_INV=[11000,9000];
 const teslaInvPanel=p=>p==='silfab';
+// Enphase 10C with solar: the Storage table still says TBC for the LightReach (Sirius),
+// Enfin, Skylight and Participate non-DC columns. Jorge (2026-12-07): use the stand-alone
+// 10C redline there (13,300 first / 7,500 each add'l) — battery redline only, the project
+// $/W redline is untouched. Tesla Program: N/A (Jorge, 2026-12-07). Affordable / Cash /
+// Tesla PW3 stay blank for the rep to type.
+const BATT_10C=[13300,7500];
+const BATT_10C_KEYS=['lightreach','enfin','skylight','pch'];
 function battDefault(k,type,p){
   if(teslaInvPanel(p)&&BATT_PW3[k]){return type==='enphase'?null:BATT_TESLA_INV;}
-  if(type==='enphase')return[null,null];return BATT_PW3[k];}
+  if(type==='enphase'){if(k==='tesla')return null;return BATT_10C_KEYS.includes(k)?BATT_10C:[null,null];}
+  return BATT_PW3[k];}
 // Solar panel adders per Adder Sheet 08262026. NA = {ok:false}. Skylight is not in the
 // sheet; it is treated like LightReach. Cash is treated like Affordable Solar (purchase).
 // Panel adders — Adder Sheet 09192026 rows 9-13 (SFL) and 62-66 (CFL).
@@ -987,8 +1003,8 @@ function calc(){
     {const rlEl=$('rl-'+id);if(rlEl)rlEl.placeholder=sheetRedline(k,cfg.panel)??'0.00';}
     if(promoCombo(k,cfg.panel)){
       const pv=promoRedline(k,cfg.panel);
-      if(pv!==null)notes.push('Black Friday '+o.n+': redline $'+pv.toFixed(2)+'/W '+region+' (signed 11/17-11/30, Domestic Content 2027'+(k==='lightreach'?'; also Eminded, no extra -$0.05':'')+'). NOT valid with the gift card promo or a Volt-paid referral -> regular redline. Adders charged separately');
-      else notes.push('Black Friday promo not active today (11/17-11/30) — use the regular Adder Sheet redline');
+      if(pv!==null)notes.push('Black Friday '+o.n+': redline $'+pv.toFixed(2)+'/W '+region+' (signed '+promoWindow(k)+', Domestic Content 2027'+(k==='lightreach'?'; also Eminded, no extra -$0.05':'')+'). NOT valid with the gift card promo or a Volt-paid referral -> regular redline. Adders charged separately');
+      else notes.push('Black Friday promo not active today ('+promoWindow(k)+') — use the regular Adder Sheet redline');
       if(cfg.panel==='silfab'&&W>0)notes.push('Tesla inverters: design '+teslaInvDesign(W)+' (≤10.56 kW → 1) · HIA '+teslaInvHIA(W)+' (≥15 kW → 2)');
     }
     let roofAmt0=0;
@@ -1010,7 +1026,7 @@ function calc(){
       // kept printing "Battery price $36,000" as if it counted, so the quote looked fine and
       // was silently missing the battery. battNA makes it loud everywhere.
       if(cfg.battType==='pw3'&&d===null){battNA=true;battTxt='N/A';notes.push('Powerwall 3 N/A for '+o.n+' — quote the battery under Tesla Powerwall 3');}
-      else if(cfg.battType==='enphase'&&d===null){battNA=true;battTxt='N/A';notes.push('Enphase 10C N/A with Silfab + Tesla inverter — use Powerwall 3');}
+      else if(cfg.battType==='enphase'&&d===null){battNA=true;battTxt='N/A';notes.push(k==='tesla'?'Enphase 10C N/A for '+o.n+' — quote the battery under Tesla Powerwall 3':'Enphase 10C N/A with Silfab + Tesla inverter — use Powerwall 3');}
       else{battPriceThis=cfg.battPrice;const r1=parseFloat($('br1-'+id)?.value),rA=parseFloat($('brA-'+id)?.value);
         if(isNaN(r1)){battTxt='—';notes.push('Ingresa redline de bateria');}
         else{const rAv=isNaN(rA)?r1:rA;const redlineTot=r1+(cfg.battQty-1)*rAv;battComm=battPriceThis-redlineTot;battTxt=money(battComm);}}}
