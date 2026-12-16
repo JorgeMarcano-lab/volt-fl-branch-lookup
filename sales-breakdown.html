@@ -231,6 +231,9 @@ const REGIONS={SFL:{lightreach:1.90,enfin:2.00,skylight:2.25,pch:2.20,tesla:2.20
 //
 // Participate is the PREPAID LEASE program. Since 2026-11-21 one card covers BOTH lenders
 // behind it (selector "Lender"): Credit Human, and Sungage (Participate Prepaid TPO).
+// Since 2026-12-15 a third "lender": Cash — no loan. Participate prepays 30% (no DC bonus, no
+// Insurance Option 3) and the customer pays the other 70% in cash, in the contract's milestones
+// 10% / 70% / 20% of that 70% (PCASH_MILESTONES). No monthly payment, no term, no escalator.
 // Credit Human — the 30% is neither a
 // down payment nor a discount — it is a split of WHO PAYS VOLT:
 //   · Participate prepays 30% of the contract directly to Volt
@@ -246,7 +249,7 @@ const OPTIONS=[{k:'lightreach',n:'LightReach',t:'Lease',termMonths:300},
   {k:'enfin',n:'Enfin',t:'Lease',termMonths:300},
   // Key stays 'pch' so older PDFs (header "Participate & Credit Human") still load into it.
   {k:'pch',n:'Participate',t:'Lease',termMonths:240,prepaid:true,noEscalator:true,prepayPct:30,
-   aliases:['Participate & Credit Human','Participate & Sungage']},
+   aliases:['Participate & Credit Human','Participate & Sungage','Participate & Cash']},
   {k:'tesla',n:'Tesla Program',t:'Purchase'},
   {k:'teslapw3',n:'Tesla Powerwall 3',t:'Purchase'},
   {k:'affordable',n:'Affordable Solar',t:'Purchase'},
@@ -370,9 +373,15 @@ const PTPO_ASOF='2026-11-21';
 const PTPO_DC_BONUS=5;
 const PTPO_INS_RATE=0.025;
 const PTPO_DEFAULT_DISC=30;
-const PCH_LENDERS=['Credit Human','Sungage'];
+const PCH_LENDERS=['Credit Human','Sungage','Cash'];
 const pchLender=id=>$('plend-'+id)?.value||'Credit Human';
 const pchSungage=id=>pchLender(id)==='Sungage';
+const pchCash=id=>pchLender(id)==='Cash';
+// Participate + Cash: the customer's 70% is paid in these milestones (Jorge, 2026-12-15).
+// Percentages are of the customer's share, not of the whole contract.
+const PCASH_MILESTONES=[['at signing',10],['at installation',70],['at PTO',20]];
+const pcashSplit=amt=>PCASH_MILESTONES.map(([n,p])=>({n,p,amt:amt*p/100}));
+const pcashTxt=(amt,M)=>pcashSplit(amt).map(m=>m.p+'% '+m.n+' '+M(m.amt)).join(' · ');
 const optLabel=(o,id)=>o.k==='pch'?('Participate & '+pchLender(id)):o.n;
 const psgManual={};
 // What the card has picked, even before there is a price to run it on.
@@ -418,13 +427,16 @@ function pchFillRates(id){
 // Lender switch: shows the Sungage pickers, swaps the default Participate % and labels.
 function pchSyncLender(id,fromUser){
   if(!$('plend-'+id))return;
-  const sg=pchSungage(id);
+  const sg=pchSungage(id), ca=pchCash(id);
   if($('sgw-'+id))$('sgw-'+id).style.display=sg?'block':'none';
-  if($('ltw-'+id))$('ltw-'+id).style.display=sg?'none':'block';
+  if($('ltw-'+id))$('ltw-'+id).style.display=(sg||ca)?'none':'block';
+  if($('pp1w-'+id))$('pp1w-'+id).style.display=ca?'none':'block';
+  if($('pcmw-'+id))$('pcmw-'+id).style.display=ca?'block':'none';
+  if(ca&&$('pay1-'+id))$('pay1-'+id).value='0';
   if($('pp2w-'+id))$('pp2w-'+id).style.display='none';
   if($('pdpw-'+id))$('pdpw-'+id).style.display='none';
   if(fromUser&&$('prepay-'+id))$('prepay-'+id).value=sg?PTPO_DEFAULT_DISC:(optDef('pch').prepayPct||30);
-  if($('cfal-'+id))$('cfal-'+id).textContent=pchLender(id)+' finances';
+  if($('cfal-'+id))$('cfal-'+id).textContent=ca?'Customer pays (cash)':pchLender(id)+' finances';
   if($('p1l-'+id))$('p1l-'+id).textContent=sg?'Monthly payment (ref.)':'Fixed monthly payment (ref.)';
   if($('ttl-'+id))$('ttl-'+id).textContent=optLabel(optDef('pch'),id);
   if(sg&&$('psgT-'+id)&&!$('psgT-'+id).options.length)pchFillTerms(id);
@@ -734,11 +746,12 @@ function buildCard(inst){
       <div><span class="vlt-lbl">Offset (ref.)</span><span id="off-${id}" style="font-size:14px">—</span></div>
       ${financedOpt?`<div id="p1w-${id}"><label class="vlt-lbl">Monthly payment (ref.)</label><input type="number" step="0.01" id="pay1-${id}" class="vlt-num" value="0"></div><div id="p2w-${id}" style="display:none"><label class="vlt-lbl">Month 37+ payment (ref.)</label><input type="number" step="0.01" id="pay2-${id}" class="vlt-num" value="0"></div>`
             :(o.t==='Lease'?
-              `<div><label class="vlt-lbl" id="p1l-${id}">${o.noEscalator?'Fixed monthly payment (ref.)':'Monthly payment (ref.)'}</label><input type="number" step="0.01" id="pay1-${id}" class="vlt-num" value="0"></div>`+
+              `<div id="pp1w-${id}"><label class="vlt-lbl" id="p1l-${id}">${o.noEscalator?'Fixed monthly payment (ref.)':'Monthly payment (ref.)'}</label><input type="number" step="0.01" id="pay1-${id}" class="vlt-num" value="0"></div>`+
               (o.prepaid?`<div id="pp2w-${id}" style="display:none"><label class="vlt-lbl">Month 37+ payment (ref.)</label><input type="number" step="0.01" id="pay2-${id}" class="vlt-num" value="0"></div>`+
                          `<div><span class="vlt-lbl">Participate prepays</span><span id="ppa-${id}" style="font-size:14px;font-weight:500">$0</span></div>`+
                          `<div><span class="vlt-lbl" id="cfal-${id}">Credit Human finances</span><span id="cfa-${id}" style="font-size:14px;font-weight:500">$0</span></div>`+
-                         `<div id="pdpw-${id}" style="display:none"><span class="vlt-lbl" title="25% of the Sungage note, due before month 37 to avoid the MAX payment">Deferred Payment (25%)</span><span id="pdp-${id}" style="font-size:14px;font-weight:500">$0</span></div>`:'')
+                         `<div id="pdpw-${id}" style="display:none"><span class="vlt-lbl" title="25% of the Sungage note, due before month 37 to avoid the MAX payment">Deferred Payment (25%)</span><span id="pdp-${id}" style="font-size:14px;font-weight:500">$0</span></div>`+
+                         `<div id="pcmw-${id}" style="display:none;grid-column:1/-1"><span class="vlt-lbl" title="Milestones of the customer's cash share, per the contract">Customer payment milestones</span><span id="pcm-${id}" style="font-size:13px">—</span></div>`:'')
               :'')}
     </div>
     <button id="dtbtn-${id}" class="vlt-chip" style="margin:10px 0 4px"><i class="ti ti-chevron-right" aria-hidden="true"></i> Project details</button>
@@ -1135,8 +1148,16 @@ function calc(){
       if($('pdp-'+id))$('pdp-'+id).textContent=money(dpp);
       if($('p1l-'+id))$('p1l-'+id).textContent=(sel&&sel.p==='BrightStart')?'Months 1-36 payment (ref.)':(sel&&sel.p==='Sunrise'?'Year 1 monthly payment (ref.)':'Monthly payment (ref.)');
     }
+    // Participate + Cash: no loan. Same 30% split on the contract; the customer's share is paid
+    // in cash by milestones, so it is NOT "financed" and there is no payment or term.
+    let custCash=0, custCashPct=0;
+    if(k==='pch'&&pchCash(id)){
+      custCash=custFinances; custCashPct=custPct; custFinances=0; lterm=0;
+      if($('pay1-'+id)&&parseFloat($('pay1-'+id).value))$('pay1-'+id).value='0';
+      if($('pcm-'+id))$('pcm-'+id).textContent=custCash>0?pcashTxt(custCash,money):'—';
+    }
     if($('ppa-'+id))$('ppa-'+id).textContent=money(prepayAmt);
-    if($('cfa-'+id))$('cfa-'+id).textContent=money(custFinances);
+    if($('cfa-'+id))$('cfa-'+id).textContent=money(custCash||custFinances);
     const offTxt=cfg.offset!==''?cfg.offset+'%':'—';
     if($('off-'+id))$('off-'+id).textContent=offTxt;
     // Sales Rebate cap — Adder Sheet 08262026: "Sum of 12 Monthly Payments", marked
@@ -1149,7 +1170,7 @@ function calc(){
     const rebateCapExceeded=cfg.rebate>0&&cfg.rebate>rebateCap;
 
     res[id]={inst,o,cfg,battOnly,redline,contract,solarComm,battComm,comm,cash,financed,df,term,tasa,dpp,battNA,addonComm,addonWarn,pAllow,pOver,siCost,siTxt,battTxt,offTxt,notes,
-      lterm,prepayPct,prepayAmt,custFinances,custPct,sg,lender:k==='pch'?pchLender(id):null,sizeLabel:szI.label,sizeAmt:szI.amt,sizeIncl:szI.incl,panelAmt,roofAmt,gmAmt,gmFixed,loan:financedOpt,
+      lterm,prepayPct,prepayAmt,custFinances,custPct,custCash,custCashPct,sg,lender:k==='pch'?pchLender(id):null,sizeLabel:szI.label,sizeAmt:szI.amt,sizeIncl:szI.incl,panelAmt,roofAmt,gmAmt,gmFixed,loan:financedOpt,
       battCapExceeded:cfg.battQty>0&&k!=='tesla'&&cfg.battPrice>(BATT_PRICE_CAP*((+cfg.battQty||0)+(+(cfg.addons&&cfg.addons.exp&&cfg.addons.exp.qty)||0))),
       rebateCapExceeded,rebateCap,
       solarCapExceeded:W>0&&((cash-adder23-otrosFull-battPriceThis)/W)>SOLAR_PRICE_CAP,
@@ -1220,11 +1241,13 @@ function renderCmp(res,bestId){
       ['Term (months)',(inst,r)=>r.loan&&r.term>0?(r.term+'m'):(r.lterm>0?(r.lterm+'m ('+Math.round(r.lterm/12)+' yr)'):'—')],
       ['Rate %',(inst,r)=>r.loan&&r.tasa>0?r.tasa.toFixed(2)+'%':'—'],
       ['Finance Co. / Escalator',(inst,r)=>r.loan?fin(inst.id)
-        :(r.o.t==='Lease'?(r.sg?ptpoDesc(r.sg):r.lender==='Sungage'?psgPick(inst.id):(r.o.noEscalator?'Credit Human · fixed, no escalator':esc(inst.id))):'—')],
+        :(r.o.t==='Lease'?(r.sg?ptpoDesc(r.sg):r.lender==='Sungage'?psgPick(inst.id):r.lender==='Cash'?'Cash · no loan':(r.o.noEscalator?'Credit Human · fixed, no escalator':esc(inst.id))):'—')],
       ['Participate prepays',(inst,r)=>r.prepayAmt>0?(money(r.prepayAmt)+' · '+r.prepayPct.toFixed(0)+'%'+(r.sg?' of adj. EPC':'')):'—'],
       ['DC bonus to Volt',(inst,r)=>r.sg&&r.sg.bonus>0?money(r.sg.bonus):'—'],
       ['Insurance Opt. 3 (Risk Pool)',(inst,r)=>r.sg&&r.sg.ins>0?money(r.sg.ins):'—'],
       ['Lender finances',(inst,r)=>r.custFinances>0?((r.lender?r.lender+' ':'')+money(r.custFinances)+' · '+r.custPct.toFixed(0)+'%'):'—'],
+      ['Customer pays (cash)',(inst,r)=>r.custCash>0?(money(r.custCash)+' · '+r.custCashPct.toFixed(0)+'%'):'—'],
+      ['Payment milestones',(inst,r)=>r.custCash>0?pcashTxt(r.custCash,money):'—'],
       ['Year 1 monthly payment',(inst,r)=>pay(inst.id)],
       ['Month 37+ monthly payment',(inst,r)=>pay2(inst.id)]
     ]}
@@ -1233,7 +1256,7 @@ function renderCmp(res,bestId){
   let html='<table class="vlt-tbl"><thead><tr><th></th>';
   sel.forEach(inst=>{const hi=inst.id===bestId;const r=res[inst.id];html+='<th style="'+(hi?'color:var(--color-text-info);border-color:var(--color-border-info)':'')+'">'+optLabel(r.o,inst.id)+(hi?' ★':'')+'<br><span style="font-size:10px;font-weight:400;color:var(--color-text-tertiary)">'+(r.loan?fin(inst.id)
   :(r.o.t==='Lease'
-     ?(r.sg?('Prepaid · Sungage '+r.sg.prod+' '+r.sg.years+' yr'):r.lender==='Sungage'?('Prepaid · '+psgPick(inst.id)):r.o.noEscalator?('Prepaid · '+Math.round((r.lterm||240)/12)+' yr fixed'):('Escalator '+esc(inst.id)))
+     ?(r.sg?('Prepaid · Sungage '+r.sg.prod+' '+r.sg.years+' yr'):r.lender==='Sungage'?('Prepaid · '+psgPick(inst.id)):r.lender==='Cash'?'Prepaid · customer pays cash':r.o.noEscalator?('Prepaid · '+Math.round((r.lterm||240)/12)+' yr fixed'):('Escalator '+esc(inst.id)))
      :'One-time payment'))+'</span></th>';});
   html+='</tr></thead><tbody>';
   blocks.forEach(bk=>{
@@ -1474,7 +1497,9 @@ function parsePDFText(text, filename, state){
     // product/term/rate in "Finance Co. / Escalator" ("Sungage LevelPay 25 yr 7.99% (pts ...)").
     if(k==='pch'&&$('plend-'+id)){
       const sgm=finEsc&&finEsc.match(/Sungage\s+(LevelPay|BrightStart|Sunrise)/i);
-      if(/Sungage/i.test(name)||sgm){
+      if(/Participate & Cash/i.test(name)||/^Cash - no loan/.test(finEsc||'')){
+        $('plend-'+id).value='Cash';pchSyncLender(id,false);
+      } else if(/Sungage/i.test(name)||sgm){
         $('plend-'+id).value='Sungage';pchSyncLender(id,false);
         if(sgm){$('psgP-'+id).value=PTPO_PRODUCTS.find(p=>p.toLowerCase()===sgm[1].toLowerCase());pchFillTerms(id);
           const yrs=Math.round((parseFloat(get(['Term (months)','Term (meses)'],col))||0)/12);
@@ -1707,13 +1732,16 @@ function genPDF(mode){
         tasa:r.sg?r.sg.rate:((r.loan&&r.tasa>0)?r.tasa:null),
         financiera:r.loan?($('co-'+id)?$('co-'+id).value:''):null,
         escalator:(!r.loan&&r.o.t==='Lease')
-          ?(r.sg?('Sungage '+r.sg.prod+(r.sg.prod==='Sunrise'?' +2.9%/yr':'')):r.lender==='Sungage'?('Sungage '+($('psgP-'+id)?.value||'')):(r.o.noEscalator?'Credit Human - fixed, no escalator':($('esc-'+id)?$('esc-'+id).value+'%':''))):null,
+          ?(r.sg?('Sungage '+r.sg.prod+(r.sg.prod==='Sunrise'?' +2.9%/yr':'')):r.lender==='Sungage'?('Sungage '+($('psgP-'+id)?.value||'')):r.lender==='Cash'?'Cash - no loan':(r.o.noEscalator?'Credit Human - fixed, no escalator':($('esc-'+id)?$('esc-'+id).value+'%':''))):null,
         term_lease:(!r.loan&&r.lterm>0)?r.lterm:null,
         prepago:(r.prepayAmt>0)?Math.round(r.prepayAmt):null,
         prepago_pct:(r.prepayPct>0)?r.prepayPct:null,
         cliente_financia:(r.custFinances>0)?Math.round(r.custFinances):null,
         cliente_financia_pct:(r.custFinances>0)?Math.round(r.custPct):null,
         prestamista:r.lender,
+        cliente_paga_cash:(r.custCash>0)?Math.round(r.custCash):null,
+        cliente_paga_cash_pct:(r.custCash>0)?Math.round(r.custCashPct):null,
+        hitos_pago:(r.custCash>0)?pcashTxt(r.custCash,v=>'$'+Math.round(v).toLocaleString('en-US')):null,
         bono_dc:(r.sg&&r.sg.bonus>0)?Math.round(r.sg.bonus):null,
         seguro_op3:(r.sg&&r.sg.ins>0)?Math.round(r.sg.ins):null,
         pago_mensual:$('pay1-'+id)&&parseFloat($('pay1-'+id).value)?$('pay1-'+id).value:null,
@@ -2324,6 +2352,10 @@ function buildSavingsHandoff(instId){
     payload.loanFinco=sgR.prod==='BrightStart'?'Sungage Brightstart':(sgR.prod==='Sunrise'?'Sungage Sunrise':'Sungage Level Pay');
     if(sgR.prod==='BrightStart'){payload.loanPay1=pago;payload.loanPay2=$('pay2-'+inst.id)?.value||pago;}
     else{payload.loanPay=pago;if(sgR.prod==='Sunrise')payload.loanEsc='2.90';}
+  } else if(o.k==='pch'&&r.lender==='Cash'){
+    // Participate + Cash: the customer's 70% is paid in cash (all milestones fall in year 1).
+    payload.optType='cash';
+    payload.cashPrice=String(Math.round(r.custCash||0));
   } else if(o.t==='Lease'){
     payload.optType='lease';
     payload.leaseProvider=optLabel(o,inst.id);
@@ -2388,7 +2420,8 @@ const INTERNAL_TERM_RE=/commission|\bcomm\.|redline|margin|volt\s*take|\bJ2[78]\
 // Rows whose money the homeowner may see, with the label they get in the client copy.
 const CLIENT_MONEY_ROWS={'TOTAL / Cash Price':'Total contract price','Year 1 monthly payment (ref.)':'Year 1 monthly payment (ref.)',
   'Month 37+ monthly payment (ref.)':'Month 37+ monthly payment (ref.)','Deferred Payment (25%)':'Deferred Payment (25%)',
-  'Sales rebate (SR)':'Sales rebate','Financed amount':'Financed amount','Participate prepays':'Participate prepays','Credit Human finances':'Credit Human finances','Lender finances':'Lender finances'};
+  'Sales rebate (SR)':'Sales rebate','Financed amount':'Financed amount','Participate prepays':'Participate prepays','Credit Human finances':'Credit Human finances','Lender finances':'Lender finances',
+  'Customer pays (cash)':'Customer pays (cash)','Payment milestones':'Payment milestones'};
 function scrubForClient(s){
   let t=String(s==null?'':s);
   t=t.replace(/\s+!\s.*$/,'');            // internal warning tails: "! cap ...", "! N/A ... not charged", "! 7 kW vs 8 kW"
@@ -2432,7 +2465,7 @@ function renderClientPDF(p,client){
     ['Solar adders',[['Size adder (auto)',o=>o.adder_tamano],['Panel adder',o=>o.adder_panel],['Surface adder',o=>o.adder_superficie],['Ground mount',o=>o.ground_mount],['Trenching / septic',o=>o.trenching],['Sales rebate (SR)',o=>o.sales_rebate]]],
     ['Non-solar adders',[['Non-solar adders',o=>o.adders_no_solares]]],
     ['Battery',[['Battery',o=>o.bateria],['Battery price',o=>(o.cfg&&o.cfg.battQty>0)?money(o.cfg.battPrice):null],['Battery comm. (J28)',o=>M(o.com_bateria)]]],
-    ['Results',[['Redline $/W',o=>o.battery_only?null:'$'+Number(o.redline).toFixed(2),1],['Contract $/W (Lender)',o=>o.battery_only?null:'$'+Number(o.contrato).toFixed(2),1],['Solar commission (J27)',o=>M(o.comision_solar),1],['Total commission',o=>M(o.comision_total),1,1],['TOTAL / Cash Price',o=>M(o.total_cash),1],['Financed amount',o=>o.monto_financiado?(M(o.monto_financiado)+(o.financiado_doc_stamp?' (incl. FL doc stamp)':'')):null],['Cash + DF',o=>M(o.cash_df)],['Deferred Payment (25%)',o=>M(o.pago_diferido)],['Stand-alone battery / services',o=>o.addons],['Add-ons commission',o=>M(o.comision_addons)],['Permit fee',o=>M(o.permit_fee)],['Permit over allowance',o=>M(o.permit_excedente)],['Solar Insure',o=>o.solar_insure],['Term (months)',o=>o.term?(o.term+'m'):(o.term_lease?(o.term_lease+'m ('+Math.round(o.term_lease/12)+' yr)'):null)],['Rate %',o=>o.tasa?o.tasa.toFixed(2)+'%':null],['Finance Co. / Escalator',o=>o.financiera||o.escalator],['Participate prepays',o=>o.prepago?(M(o.prepago)+' - '+o.prepago_pct+'%'):null],['DC bonus to Volt',o=>o.bono_dc?M(o.bono_dc):null],['Insurance Opt. 3 (Risk Pool)',o=>o.seguro_op3?M(o.seguro_op3):null],['Lender finances',o=>o.cliente_financia?((o.prestamista?o.prestamista+' ':'')+M(o.cliente_financia)+' - '+(o.cliente_financia_pct!=null?o.cliente_financia_pct:(100-o.prepago_pct))+'%'):null],['Year 1 monthly payment (ref.)',o=>o.pago_mensual?('$'+o.pago_mensual):null],['Month 37+ monthly payment (ref.)',o=>o.pago_mensual_37?('$'+o.pago_mensual_37):null]]]
+    ['Results',[['Redline $/W',o=>o.battery_only?null:'$'+Number(o.redline).toFixed(2),1],['Contract $/W (Lender)',o=>o.battery_only?null:'$'+Number(o.contrato).toFixed(2),1],['Solar commission (J27)',o=>M(o.comision_solar),1],['Total commission',o=>M(o.comision_total),1,1],['TOTAL / Cash Price',o=>M(o.total_cash),1],['Financed amount',o=>o.monto_financiado?(M(o.monto_financiado)+(o.financiado_doc_stamp?' (incl. FL doc stamp)':'')):null],['Cash + DF',o=>M(o.cash_df)],['Deferred Payment (25%)',o=>M(o.pago_diferido)],['Stand-alone battery / services',o=>o.addons],['Add-ons commission',o=>M(o.comision_addons)],['Permit fee',o=>M(o.permit_fee)],['Permit over allowance',o=>M(o.permit_excedente)],['Solar Insure',o=>o.solar_insure],['Term (months)',o=>o.term?(o.term+'m'):(o.term_lease?(o.term_lease+'m ('+Math.round(o.term_lease/12)+' yr)'):null)],['Rate %',o=>o.tasa?o.tasa.toFixed(2)+'%':null],['Finance Co. / Escalator',o=>o.financiera||o.escalator],['Participate prepays',o=>o.prepago?(M(o.prepago)+' - '+o.prepago_pct+'%'):null],['DC bonus to Volt',o=>o.bono_dc?M(o.bono_dc):null],['Insurance Opt. 3 (Risk Pool)',o=>o.seguro_op3?M(o.seguro_op3):null],['Lender finances',o=>o.cliente_financia?((o.prestamista?o.prestamista+' ':'')+M(o.cliente_financia)+' - '+(o.cliente_financia_pct!=null?o.cliente_financia_pct:(100-o.prepago_pct))+'%'):null],['Customer pays (cash)',o=>o.cliente_paga_cash?(M(o.cliente_paga_cash)+' - '+o.cliente_paga_cash_pct+'%'):null],['Payment milestones',o=>o.hitos_pago],['Year 1 monthly payment (ref.)',o=>o.pago_mensual?('$'+o.pago_mensual):null],['Month 37+ monthly payment (ref.)',o=>o.pago_mensual_37?('$'+o.pago_mensual_37):null]]]
   ];
   const ncol=n+1;const body=[];
   const allowedMoney=new Set();   // exact figures the client copy is allowed to carry
