@@ -261,48 +261,36 @@ const optByName=n=>OPTIONS.find(o=>o.n===n||(o.aliases||[]).includes(n))||null;
 const optTypeLabel=o=>o.prepaid?'Prepaid Lease':o.t;
 const FINCO=['Ygrene','Climate First Bank','Sungage Sunrise (2.9% annual escalator)','Sungage Brightstart','Sungage Level Pay','Concert','Almika'];
 // ===================== SUNGAGE RATE SHEETS =====================
-// Parsed straight out of the official sheets; rates and fees as of 11/2/2026.
-//
-// 11/2/2026: these are the **RACK RATE** sheets, not the Standard ones used until 10/5.
-// Jorge confirmed on 2026-11-02 that Rack Rate REPLACES Standard. Sellers Points are
-// materially higher (BS-LP 25-yr 5.99%: 23.74% -> 24.99%; 4.99%: 29.49% -> 30.99%), which
-// is roughly $900-$1,250 more dealer fee per deal on a $40k cash price. The BS-LP payment
-// factors did NOT move: 51 rates exist in both sheets and all 153 factors are identical.
-// New top rates: BS-LP 5-yr 10.99%, 10-yr 10.49%, 15/20/25-yr 10.49% and 9.99%.
-// Retired: BS-LP 2.99% on the 5/10/15-yr terms.
-//
-// ⚠ KNOWN DISCREPANCY, LOADED AS PRINTED ON JORGE'S INSTRUCTION (2026-11-02):
-// The Sunrise sheet gives 4.49% the factors that belonged to 3.99% in every earlier sheet
-// (20-yr .0047430 instead of .0049771; 25-yr .0038980 instead of .0041363) — and in the
-// 20-yr column 4.49% and 3.99% are printed with the SAME factor .0047430, which cannot be
-// right for two different rates at the same term. Against a $40,635 cash price that
-// under-quotes the payment by about $14-15/month on every 4.49% Sunrise deal.
-// If Sunrise 4.49% payments come back wrong, THIS is the line to fix.
+// Parsed straight out of the official sheets (pdfplumber, not typed by hand); rates and fees
+// as of 12/15/2026 — Rack Rate (BS-LP) and Rack Rate Sunrise. Rack Rate replaced Standard on
+// 11/2/2026 (Jorge). 12/15/2026 vs 11/2/2026:
+//   · BS-LP: new ZERO-points top rate 10.74% on 10/15/20/25 yr (10.49% now carries points);
+//     Sellers Points up on almost every 10/15/20/25-yr row; 3.99% dropped on 10 and 15 yr;
+//     4.49% now on 10/15/20/25 yr. 5-yr unchanged. The two duplicated 10-yr LEVEL factors of
+//     the 11/2 sheet are fixed (9.99% .0133195, 8.49% .0124809).
+//   · Sunrise: only 5.99% and 4.99% remain (points unchanged). The disputed 4.49% / 3.99% rows
+//     (4.49% printed with 3.99%'s factors) are gone from the sheet.
 // BSLP row = [borrowerRate%, sellersPoints%, INIT, MAX, LEVEL, ratesOver999Flag]
 //   INIT  = payment months 1-36 (during DPP) · MAX = month-37 payment if the 25% DPP is not repaid
 //   LEVEL = LevelPay, straight installment with no DPP
 //   Factors use a $50,000 reference loan, standard pricing, 0.25% ACH auto-pay discount.
-//   NOTE (source): the 10-yr LEVEL column repeats a factor TWICE in the 11/2 sheet —
-//   .0136058 for both 10.49% and 9.99%, and .0127570 for both 8.99% and 8.49%. The second
-//   pair has now survived three reissues. The footnote still says "15-yr 9.74% omitted
-//   (rejected by API)" even though that row is published. All kept verbatim.
-//   Kept verbatim — do not "fix" without Sungage confirming.
+//   The footnote still says "15-yr 9.74% omitted (rejected by API)" though that row is published.
 const BSLP_TERMS={
-  5:[[10.99,0.0,0.0179861,0.0297456,0.0219365,0],[10.49,1.99,0.0177154,0.0288912,0.0216768,0],[9.99,3.49,0.017446,0.028564,0.021419,0],[9.74,4.49,0.017312,0.0284014,0.0212908,0],[9.49,4.99,0.0171786,0.0282392,0.021163,0],[8.99,6.49,0.0169134,0.0279164,0.020909,0],[8.49,7.49,0.0166502,0.027596,0.0206568,0],[7.99,8.49,0.016389,0.0272778,0.0204066,0],[7.49,9.99,0.01613,0.0269618,0.0201582,0],[6.99,10.99,0.015873,0.026648,0.0199118,0],[5.99,13.49,0.0153654,0.0260272,0.0194246,0],[4.99,15.49,0.014866,0.0254158,0.0189452,0],[3.99,17.99,0.0143752,0.024813,0.0184732,0]],
-  10:[[10.49,0.0,0.0111194,0.01537,0.0136058,0],[9.99,1.49,0.0108486,0.0150326,0.0136058,0],[9.74,2.99,0.010715,0.014798,0.0131776,0],[9.49,4.99,0.0105822,0.014633,0.0130366,0],[8.99,6.49,0.0103192,0.0143062,0.012757,0],[8.49,7.99,0.01006,0.0139838,0.012757,0],[7.99,9.99,0.0098048,0.0136658,0.0122082,0],[6.99,13.99,0.0093056,0.0130432,0.0116732,0],[5.99,17.99,0.0088218,0.0124382,0.0111524,0],[4.99,20.99,0.0083536,0.0118512,0.0106458,0],[4.49,22.99,0.0081254,0.0115644,0.0103978,0],[3.99,24.49,0.007901,0.0112822,0.0101534,0]],
-  15:[[10.49,0.0,0.0091078,0.0121933,0.0111444,0],[9.99,0.99,0.0088205,0.0118318,0.0108293,0],[9.74,1.99,0.0086789,0.0116531,0.0106735,0],[9.49,3.99,0.0085384,0.011442,0.0105187,0],[8.99,6.99,0.008261,0.0110938,0.0102126,0],[8.49,8.99,0.0079888,0.0107514,0.0099112,0],[7.99,11.49,0.0077216,0.0104152,0.0096144,0],[6.99,16.24,0.0072024,0.0097608,0.009035,0],[5.99,20.99,0.0067042,0.009131,0.0084752,0],[4.99,25.49,0.006227,0.0085264,0.0079356,0],[4.49,27.49,0.0059964,0.0082334,0.0076734,0],[3.99,29.49,0.0057712,0.007947,0.0074164,0]],
-  20:[[10.49,0.0,0.0082251,0.0108791,0.0100643,0],[9.99,1.49,0.0079201,0.0104929,0.0097239,0],[9.74,2.99,0.0077698,0.010277,0.0095556,0],[9.49,4.49,0.0076208,0.010089,0.0093884,0],[8.99,6.99,0.0073272,0.0097178,0.0090582,0],[8.49,9.99,0.0070394,0.0093534,0.0087332,0],[7.99,13.24,0.0067574,0.0089964,0.0084138,0],[6.99,17.99,0.0062116,0.008304,0.0077922,0],[5.99,23.49,0.0056908,0.0076418,0.0071942,0],[4.99,28.99,0.0051958,0.0070104,0.0066214,0],[4.49,30.99,0.0049582,0.0067066,0.0063448,0]],
-  25:[[10.49,0.0,0.0077779,0.0102286,0.0095172,0],[9.99,1.49,0.0074572,0.0098207,0.0091555,0],[9.74,2.99,0.0072992,0.0095982,0.0089766,0],[9.49,4.99,0.0071424,0.0093994,0.008799,0],[8.99,7.99,0.0068336,0.0090072,0.008448,0],[8.49,10.49,0.0065308,0.0086226,0.0081024,0],[7.99,13.99,0.0062346,0.0082456,0.0077628,0],[6.99,19.49,0.005662,0.007516,0.0071026,0],[5.99,24.99,0.0051172,0.0068202,0.006469,0],[4.99,30.99,0.0046018,0.0061602,0.0058644,0],[4.49,33.49,0.0043554,0.0058442,0.0055734,0]]};
+  5:[[10.99,0,0.0179861,0.0297456,0.0219365,0],[10.49,1.99,0.0177154,0.0288912,0.0216768,0],[9.99,3.49,0.017446,0.028564,0.021419,0],[9.74,4.49,0.017312,0.0284014,0.0212908,0],[9.49,4.99,0.0171786,0.0282392,0.021163,0],[8.99,6.49,0.0169134,0.0279164,0.020909,0],[8.49,7.49,0.0166502,0.027596,0.0206568,0],[7.99,8.49,0.016389,0.0272778,0.0204066,0],[7.49,9.99,0.01613,0.0269618,0.0201582,0],[6.99,10.99,0.015873,0.026648,0.0199118,0],[5.99,13.49,0.0153654,0.0260272,0.0194246,0],[4.99,15.49,0.014866,0.0254158,0.0189452,0],[3.99,17.99,0.0143752,0.024813,0.0184732,0]],
+  10:[[10.74,0,0.0112557,0.0155406,0.0137502,0],[10.49,0.99,0.0111194,0.01537,0.0136058,0],[9.99,2.99,0.0108486,0.0150326,0.0133195,0],[9.74,3.99,0.010715,0.014798,0.0131776,0],[9.49,4.99,0.0105822,0.014633,0.0130366,0],[8.99,6.49,0.0103192,0.0143062,0.012757,0],[8.49,8.49,0.01006,0.0139838,0.0124809,0],[7.99,9.99,0.0098048,0.0136658,0.0122082,0],[6.99,13.99,0.0093056,0.0130432,0.0116732,0],[5.99,17.99,0.0088218,0.0124382,0.0111524,0],[4.99,20.99,0.0083536,0.0118512,0.0106458,0],[4.49,22.99,0.0081254,0.0115644,0.0103978,0]],
+  15:[[10.74,0,0.0092529,0.0123764,0.0113035,0],[10.49,0.99,0.0091078,0.0121933,0.0111444,0],[9.99,2.49,0.0088205,0.0118318,0.0108293,0],[9.74,4.99,0.0086789,0.0116531,0.0106735,0],[9.49,5.99,0.0085384,0.011442,0.0105187,0],[8.99,7.49,0.008261,0.0110938,0.0102126,0],[8.49,9.49,0.0079888,0.0107514,0.0099112,0],[7.99,12.24,0.0077216,0.0104152,0.0096144,0],[6.99,16.99,0.0072024,0.0097608,0.009035,0],[5.99,21.49,0.0067042,0.009131,0.0084752,0],[4.99,25.49,0.006227,0.0085264,0.0079356,0],[4.49,27.49,0.0059964,0.0082334,0.0076734,0]],
+  20:[[10.74,0,0.0083793,0.0110748,0.0102363,0],[10.49,0.99,0.0082251,0.0108791,0.0100643,0],[9.99,2.49,0.0079201,0.0104929,0.0097239,0],[9.74,3.99,0.0077698,0.010277,0.0095556,0],[9.49,4.99,0.0076208,0.010089,0.0093884,0],[8.99,7.99,0.0073272,0.0097178,0.0090582,0],[8.49,10.49,0.0070394,0.0093534,0.0087332,0],[7.99,13.49,0.0067574,0.0089964,0.0084138,0],[6.99,18.49,0.0062116,0.008304,0.0077922,0],[5.99,23.99,0.0056908,0.0076418,0.0071942,0],[4.99,29.49,0.0051958,0.0070104,0.0066214,0],[4.49,31.74,0.0049582,0.0067066,0.0063448,0]],
+  25:[[10.74,0,0.0079401,0.0104353,0.0096998,0],[10.49,0.99,0.0077779,0.0102286,0.0095172,0],[9.99,2.99,0.0074572,0.0098207,0.0091555,0],[9.74,3.99,0.0072992,0.0095982,0.0089766,0],[9.49,5.49,0.0071424,0.0093994,0.008799,0],[8.99,8.49,0.0068336,0.0090072,0.008448,0],[8.49,10.99,0.0065308,0.0086226,0.0081024,0],[7.99,13.99,0.0062346,0.0082456,0.0077628,0],[6.99,19.74,0.005662,0.007516,0.0071026,0],[5.99,24.99,0.0051172,0.0068202,0.006469,0],[4.99,30.99,0.0046018,0.0061602,0.0058644,0],[4.49,34.49,0.0043554,0.0058442,0.0055734,0]]};
 // Sunrise row = [borrowerRate%, sunriseFee%, paymentFactor, flag] — escalator loan, +2.9%/yr
 const SUNRISE_TERMS={
-  20:[[5.99,24.49,0.0057218,0],[4.99,29.99,0.0052183,0],[4.49,32.49,0.004743,0],[3.99,34.99,0.004743,0]],
-  25:[[5.99,26.99,0.0049038,0],[4.99,32.99,0.0043834,0],[4.49,34.99,0.003898,0]]};
+  20:[[5.99,24.49,0.0057218,0],[4.99,29.99,0.0052183,0]],
+  25:[[5.99,26.99,0.0049038,0],[4.99,32.99,0.0043834,0]]};
 const RATE_SHEETS={
-  'Sungage Sunrise (2.9% annual escalator)':{terms:SUNRISE_TERMS,mode:'single',pts:'Sellers Points',src:'Sunrise Rack Rate Sheet',asOf:'11/2/2026',
+  'Sungage Sunrise (2.9% annual escalator)':{terms:SUNRISE_TERMS,mode:'single',pts:'Sellers Points',src:'Sunrise Rack Rate Sheet',asOf:'12/15/2026',
     note:'Escalator loan - the factor gives the year-1 payment, then +2.9% each year.'},
-  'Sungage Brightstart':{terms:BSLP_TERMS,mode:'initmax',pts:'Sellers Points',src:'BS-LP Rack Rate Sheet',asOf:'11/2/2026',
+  'Sungage Brightstart':{terms:BSLP_TERMS,mode:'initmax',pts:'Sellers Points',src:'BS-LP Rack Rate Sheet',asOf:'12/15/2026',
     note:'INIT fills months 1-36; MAX fills the month-37 payment if the 25% DPP is not repaid.'},
-  'Sungage Level Pay':{terms:BSLP_TERMS,mode:'level',pts:'Sellers Points',src:'BS-LP Rack Rate Sheet',asOf:'11/2/2026',
+  'Sungage Level Pay':{terms:BSLP_TERMS,mode:'level',pts:'Sellers Points',src:'BS-LP Rack Rate Sheet',asOf:'12/15/2026',
     note:'LevelPay - one straight installment for the whole term, no DPP.'}
 };
 // Florida documentary stamp tax: $0.35 per $100 of the written obligation to pay money.
@@ -318,17 +306,21 @@ const noteAmount=financed=>financed*(1+FL_DOC_STAMP);
 const DPP_SHARE=0.25;
 const isBrightstart=id=>$('co-'+id)?.value==='Sungage Brightstart';
 // ===================== PARTICIPATE + SUNGAGE (Prepaid TPO) =====================
-// Source: Participate Energy Raceway portal -> Tools -> Sungage Loan Calculator, FL rate card
-// pulled live on 2026-11-21 ("Sungage Prepaid TPO rate card"). NOT the Rack Rate sheets above:
-// the Sellers Points are different (e.g. LevelPay 25y 7.99%: 17.99% here vs 13.99% rack), and
-// the products/rates on offer are fewer. Row = [rate%, sellersPoints%, factor1, factor2]
-//   LevelPay    factor1 = level payment
-//   BrightStart factor1 = months 1-36, factor2 = month 37+ if the 25% DPP is not repaid
+// Source: Sungage "Prepaid TPO Financing Options" sheet, rates and fees as of 12/15/2026
+// (12-15-26_PPTPO_Rate_Sheet.pdf, parsed with pdfplumber). NOT the Rack Rate sheets above:
+// different Sellers Points and, at 5/10-yr and the 10.99%/10.74% tops, different factors.
+// Until 12/15 this table came from the Raceway calculator's FL rate card (2026-11-21), which
+// offered far fewer rate/term combos; the sheet now lists the full grid for LevelPay and
+// BrightStart (5-25 yr, 4.99%-10.99%) plus Sunrise 20/25 yr 5.99%/4.99%.
+// Row = [rate%, sellersPoints%, factor1, factor2, warning?]
+//   LevelPay    factor1 = LEVEL
+//   BrightStart factor1 = INIT (months 1-36), factor2 = MAX (month 37+ if the 25% DPP is not repaid)
 //   Sunrise     factor1 = year-1 payment, then +2.9%/yr
-// Factors were back-solved from Sungage's own quotes on a ~$145k note (8 decimals) and
-// reproduce all 44 FL quotes at $40,635 EPC to within $0.01 — Sungage rounds internally, so
-// a cent of drift is expected. Most match the BS-LP/Sunrise sheets; 7.49% has no sheet row and
-// BrightStart 25y MAX at 9.99%/10.49% differs from the rack sheet, hence a separate table.
+// Source quirks: 5-yr 5.99% LEVEL and 10-yr 10.99% LEVEL are printed without the leading dot
+// ("0194246", "0138285") — read as .0194246 / .0138285.
+// ⚠ 15-yr 7.49%: the sheet prints the EXACT 20-yr 7.49% factors (.0064814/.0086653/.0081001),
+// almost surely a copy error (a 15-yr factor must sit between 7.99% .0096144 and 6.99% .0090350
+// LEVEL). Loaded as printed, with a warning on the card when picked — about 12% low.
 //
 // Pricing (reproduced exactly from the calculator's pricing response):
 //   Volt's price (EPC) = Contract $/W x W = cash, which Volt receives in full:
@@ -349,27 +341,27 @@ const isBrightstart=id=>$('co-'+id)?.value==='Sungage Brightstart';
 // it is NOT added to the rep's commission.
 const PTPO_TERMS={
   LevelPay:{
-    5:[[7.99,11.49,0.02040656,0]],
-    10:[[7.99,13.99,0.01220822,0]],
-    15:[[7.99,15.74,0.00961437,0]],
-    20:[[10.49,0,0.01006431,0],[9.99,2.99,0.00972389,0],[9.74,4.99,0.00955551,0],[9.49,6.99,0.00938844,0],[8.99,9.99,0.00905822,0],[8.49,13.99,0.00873329,0],[7.99,16.99,0.00841385,0],[7.49,19.49,0.00810006,0],[6.99,21.99,0.0077921,0],[5.99,26.99,0.00719426,0],[4.99,31.99,0.00662144,0]],
-    25:[[10.49,0,0.00951712,0],[9.99,2.99,0.00915553,0],[9.74,4.99,0.00897664,0],[9.49,6.99,0.00879906,0],[8.99,9.99,0.00844794,0],[8.49,14.99,0.00810246,0],[7.99,17.99,0.00776289,0],[7.49,20.49,0.00742951,0],[6.99,22.99,0.00710251,0],[5.99,28.74,0.00646903,0],[4.99,34.49,0.00586436,0]],
+    5:[[10.99,0,0.0216571,0],[10.49,1.99,0.0216768,0],[9.99,3.99,0.021419,0],[9.74,5.99,0.0212908,0],[9.49,7.99,0.021163,0],[8.99,9.99,0.020909,0],[8.49,10.49,0.0206568,0],[7.99,11.49,0.0204066,0],[7.49,12.99,0.0201582,0],[6.99,13.99,0.0199118,0],[5.99,16.49,0.0194246,0],[4.99,18.74,0.0189452,0]],
+    10:[[10.99,0,0.0138285,0],[10.49,1.49,0.0136058,0],[9.99,3.49,0.0133195,0],[9.74,4.49,0.0131776,0],[9.49,6.99,0.0130366,0],[8.99,9.99,0.012757,0],[8.49,11.99,0.012481,0],[7.99,13.99,0.0122082,0],[7.49,15.99,0.011939,0],[6.99,17.99,0.0116732,0],[5.99,21.24,0.0111524,0],[4.99,24.49,0.0106458,0]],
+    15:[[10.74,0,0.0113035,0],[10.49,0.99,0.0111444,0],[9.99,3.99,0.0108293,0],[9.74,4.99,0.0106735,0],[9.49,6.99,0.0105187,0],[8.99,9.99,0.0102126,0],[8.49,13.49,0.0099112,0],[7.99,15.74,0.0096144,0],[7.49,17.49,0.0081001,0,'15-yr 7.49% factors on the 12/15/2026 PPTPO sheet are identical to the 20-yr 7.49% row - likely a copy error; payment probably ~12% low'],[6.99,19.99,0.009035,0],[5.99,24.49,0.0084752,0],[4.99,29.49,0.0079356,0]],
+    20:[[10.74,0,0.0102363,0],[10.49,0.99,0.0100643,0],[9.99,2.99,0.0097239,0],[9.74,4.99,0.0095556,0],[9.49,6.99,0.0093884,0],[8.99,9.99,0.0090582,0],[8.49,13.99,0.0087332,0],[7.99,16.99,0.0084138,0],[7.49,19.49,0.0081001,0],[6.99,21.99,0.0077922,0],[5.99,26.99,0.0071942,0],[4.99,31.99,0.0066214,0]],
+    25:[[10.74,0,0.0096998,0],[10.49,1.49,0.0095172,0],[9.99,2.99,0.0091555,0],[9.74,4.99,0.0089766,0],[9.49,6.99,0.008799,0],[8.99,9.99,0.008448,0],[8.49,14.99,0.0081024,0],[7.99,17.99,0.0077628,0],[7.49,20.49,0.0074295,0],[6.99,22.99,0.0071026,0],[5.99,28.74,0.006469,0],[4.99,34.49,0.0058644,0]],
   },
   BrightStart:{
-    5:[[4.99,18.74,0.01486607,0.02541565]],
-    10:[[5.99,21.24,0.00882183,0.01243822]],
-    15:[[6.99,19.99,0.00720244,0.00976072]],
-    20:[[6.99,21.99,0.00621163,0.00830403]],
-    25:[[10.49,0,0.00777789,0.01020506],[9.99,2.99,0.00745727,0.0097988],[9.74,4.99,0.00729914,0.00959819],[9.49,6.99,0.00714244,0.00939937],[8.99,9.99,0.00683359,0.00900722],[8.49,14.99,0.00653086,0.00862257],[7.99,17.99,0.00623459,0.00824562],[7.49,20.49,0.00594484,0.0078767],[6.99,22.99,0.0056619,0.00751603],[5.99,28.74,0.0051172,0.00682028],[4.99,34.49,0.00460168,0.00616029]],
+    5:[[10.99,0,0.0177714,0.0296285],[10.49,1.99,0.0177154,0.0288912],[9.99,3.99,0.017446,0.028564],[9.74,5.99,0.017312,0.0284014],[9.49,7.99,0.0171786,0.0282392],[8.99,9.99,0.0169134,0.0279164],[8.49,10.49,0.0166502,0.027596],[7.99,11.49,0.016389,0.0272778],[7.49,12.99,0.01613,0.0269618],[6.99,13.99,0.015873,0.026648],[5.99,16.49,0.0153654,0.0260272],[4.99,18.74,0.014866,0.0254158]],
+    10:[[10.99,0,0.0113428,0.0156857],[10.49,1.49,0.0111194,0.01537],[9.99,3.49,0.0108486,0.0150326],[9.74,4.49,0.010715,0.014798],[9.49,6.99,0.0105822,0.014633],[8.99,9.99,0.0103192,0.0143062],[8.49,11.99,0.01006,0.0139838],[7.99,13.99,0.0098048,0.0136658],[7.49,15.99,0.0095532,0.0134105],[6.99,17.99,0.0093056,0.0130432],[5.99,21.24,0.0088218,0.0124382],[4.99,24.49,0.0083536,0.0118512]],
+    15:[[10.74,0,0.0092529,0.0123764],[10.49,0.99,0.0091078,0.0121933],[9.99,3.99,0.0088205,0.0118318],[9.74,4.99,0.0086789,0.0116531],[9.49,6.99,0.0085384,0.011442],[8.99,9.99,0.008261,0.0110938],[8.49,13.49,0.0079888,0.0107514],[7.99,15.74,0.0077216,0.0104152],[7.49,17.49,0.0064814,0.0086653,'15-yr 7.49% factors on the 12/15/2026 PPTPO sheet are identical to the 20-yr 7.49% row - likely a copy error; payment probably ~12% low'],[6.99,19.99,0.0072024,0.0097608],[5.99,24.49,0.0067042,0.009131],[4.99,29.49,0.006227,0.0085264]],
+    20:[[10.74,0,0.0083793,0.0110748],[10.49,0.99,0.0082251,0.0108791],[9.99,2.99,0.0079201,0.0104929],[9.74,4.99,0.0077698,0.010277],[9.49,6.99,0.0076208,0.010089],[8.99,9.99,0.0073272,0.0097178],[8.49,13.99,0.0070394,0.0093534],[7.99,16.99,0.0067574,0.0089964],[7.49,19.49,0.0064814,0.0086653],[6.99,21.99,0.0062116,0.008304],[5.99,26.99,0.0056908,0.0076418],[4.99,31.99,0.0051958,0.0070104]],
+    25:[[10.74,0,0.0079401,0.0104353],[10.49,1.49,0.0077779,0.0102286],[9.99,2.99,0.0074572,0.0098207],[9.74,4.99,0.0072992,0.0095982],[9.49,6.99,0.0071424,0.0093994],[8.99,9.99,0.0068336,0.0090072],[8.49,14.99,0.0065308,0.0086226],[7.99,17.99,0.0062346,0.0082456],[7.49,20.49,0.0059449,0.0078917],[6.99,22.99,0.005662,0.007516],[5.99,28.74,0.0051172,0.0068202],[4.99,34.49,0.0046018,0.0061602]],
   },
   Sunrise:{
-    20:[[5.99,27.49,0.00572176,0],[4.99,33.49,0.00521821,0]],
-    25:[[5.99,29.49,0.0049038,0],[4.99,35.49,0.00438341,0]],
+    20:[[5.99,27.49,0.0057218,0],[4.99,33.49,0.0052183,0]],
+    25:[[5.99,29.49,0.0049038,0],[4.99,35.49,0.0043834,0]],
   },
 };
 const PTPO_DEFAULT_RATE={LevelPay:{5:7.99,10:7.99,15:7.99,20:7.99,25:7.99},BrightStart:{5:4.99,10:5.99,15:6.99,20:6.99,25:6.99},Sunrise:{20:4.99,25:4.99}};
 const PTPO_PRODUCTS=['LevelPay','BrightStart','Sunrise'];
-const PTPO_ASOF='2026-11-21';
+const PTPO_ASOF='12/15/2026';
 const PTPO_DC_BONUS=5;
 const PTPO_INS_RATE=0.025;
 const PTPO_DEFAULT_DISC=30;
@@ -420,7 +412,7 @@ function pchFillTerms(id){
 function pchFillRates(id){
   const p=$('psgP-'+id)?.value, y=parseInt($('psgT-'+id)?.value)||0, rs=$('psgR-'+id); if(!rs)return;
   const prev=parseFloat(rs.value), rows=(PTPO_TERMS[p]||{})[y]||[], def=(PTPO_DEFAULT_RATE[p]||{})[y];
-  rs.innerHTML=rows.map(r=>`<option value="${r[0]}">${r[0].toFixed(2)}%${r[0]===def?' (default)':''} · pts ${r[1].toFixed(2)}%</option>`).join('');
+  rs.innerHTML=rows.map(r=>`<option value="${r[0]}">${r[0].toFixed(2)}%${r[0]===def?' (default)':''} · pts ${r[1].toFixed(2)}%${r[4]?' · ! check factor':''}</option>`).join('');
   const pick=rows.some(r=>r[0]===prev)?prev:(def!=null?def:rows[0]&&rows[0][0]);
   if(pick!=null)rs.value=String(pick);
 }
@@ -727,7 +719,7 @@ function buildCard(inst){
                 ? `<div><label class="vlt-lbl" title="Credit Human: share of the contract Participate prepays. Sungage: PE share from the lease factor - 25 no DC/EC, 30 EC or partial DC, 35 full DC.">Participate %</label><input type="number" step="0.01" id="prepay-${id}" class="vlt-num" value="${o.prepayPct||0}"></div>`
                 : `<div><label class="vlt-lbl">Escalator %</label><input type="number" step="0.01" id="esc-${id}" class="vlt-num" value="2.99"></div>`)+
               (o.prepaid?`<div id="sgw-${id}" style="grid-column:1/-1;display:none;border-top:0.5px solid var(--color-border-tertiary);margin-top:6px;padding-top:10px">
-                <div style="font-size:11px;color:var(--color-text-secondary);margin-bottom:6px"><i class="ti ti-building-bank" style="vertical-align:-2px;margin-right:4px" aria-hidden="true"></i>Sungage loan (Participate Prepaid TPO rate card)</div>
+                <div style="font-size:11px;color:var(--color-text-secondary);margin-bottom:6px"><i class="ti ti-building-bank" style="vertical-align:-2px;margin-right:4px" aria-hidden="true"></i>Sungage loan (Participate Prepaid TPO rate sheet)</div>
                 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end">
                   <div><label class="vlt-lbl">Product</label><select id="psgP-${id}">${PTPO_PRODUCTS.map(p=>`<option>${p}</option>`).join('')}</select></div>
                   <div><label class="vlt-lbl">Term</label><select id="psgT-${id}"></select></div>
@@ -1137,11 +1129,12 @@ function calc(){
         if([25,30,35].indexOf(share)<0)notes.push('Participate % for Sungage should be 25, 30 or 35 (lease factor)');
         else if(bonusVolt&&share!==30)notes.push('With the DC bonus to Volt the customer discount is 30% (PE share 35%)');
         if(sg.bonus>0)notes.push('DC bonus '+money(sg.bonus)+' to Volt on top of the EPC — not in the commission');
+        if(sel.row[4])notes.push(sel.row[4]+' — confirm the payment with Sungage before quoting');
         if($('psgNote-'+id))$('psgNote-'+id).innerHTML='Adjusted EPC '+money(sg.adj)+' = EPC '+money(cash)+' grossed up for '+sg.ptsPct.toFixed(2)+'% points · Participate '+sg.discPct.toFixed(0)+'% '+money(sg.disc)
           +(sg.bonus>0?' + DC bonus '+money(sg.bonus):'')+' · Sungage loan '+money(sg.loan)+' ('+sg.hoPct.toFixed(0)+'%) + FL doc stamp = note '+money(sg.note)
           +(sg.ins>0?' · Insurance Opt. 3: EPC +2.5% in the grossed-up price':'')
           +'<br>Sungage pays Volt '+money(sg.sungagePays)+' + Participate '+money(sg.disc+sg.bonus)+(sg.ins>0?' − Risk Pool '+money(sg.ins):'')+' = '+money(sg.sungagePays+sg.disc+sg.bonus-sg.ins)
-          +' · Prepaid TPO rate card (Raceway) '+PTPO_ASOF+(psgManual[id]?' · <b>payments typed by hand</b>':' · payment = note × factor');
+          +' · Prepaid TPO rate sheet '+PTPO_ASOF+(psgManual[id]?' · <b>payments typed by hand</b>':' · payment = note × factor');
       }
       if($('pp2w-'+id))$('pp2w-'+id).style.display=(sel&&sel.p==='BrightStart')?'block':'none';
       if($('pdpw-'+id))$('pdpw-'+id).style.display=dpp>0?'block':'none';
