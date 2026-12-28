@@ -96,7 +96,11 @@ a{color:var(--accent)}
 <div style="background:var(--color-background-secondary);border-radius:var(--border-radius-lg);padding:16px;margin-bottom:1rem">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px">
     <span class="vlt-stitle"><i class="ti ti-map-pin" style="font-size:18px;vertical-align:-3px;margin-right:6px" aria-hidden="true"></i>Project</span>
-    <span class="vlt-seg" id="regSeg"><button data-r="SFL" class="on">South FL</button><button data-r="CFL">Central FL</button></span>
+    <span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <span class="vlt-lbl" style="margin:0" title="Pricing follows the date the contract is SIGNED, not the date you open the tool">Contract signed</span>
+      <span class="vlt-seg" id="bookSeg"><button data-b="2026">Through 12/31/26</button><button data-b="2027">From 1/1/27</button></span>
+      <span class="vlt-seg" id="regSeg"><button data-r="SFL" class="on">South FL</button><button data-r="CFL">Central FL</button></span>
+    </span>
   </div>
   <div class="vlt-grid" style="margin-bottom:6px">
     <div class="vlt-fld"><label class="vlt-lbl">Project address</label><input class="vlt-num" type="text" id="projAddr" placeholder="123 Main St, Miami, FL 33101"></div>
@@ -224,8 +228,21 @@ const LOGO_H=26,LOGO_W=Math.round(26*440/108);
 // NOTE: REGIONS is a reference table only. calc() reads the Redline $/W the rep types into
 // the card; nothing derives the redline automatically. It is surfaced as the field's
 // placeholder so the sheet value is visible without overriding what the rep enters.
-const REGIONS={SFL:{lightreach:1.90,enfin:2.00,skylight:2.25,pch:2.20,tesla:2.20,teslapw3:2.10,affordable:1.90},
-               CFL:{lightreach:1.80,enfin:1.85,skylight:2.15,pch:2.10,tesla:2.10,teslapw3:2.00,affordable:1.80}};
+//
+// PRICE BOOKS. Pricing follows the date the contract is SIGNED (Jorge, 2026-12-28): '2026' is the
+// Adder Sheet 11/17/2026 (signed through 12/31/2026) and '2027' is the Adder Sheet 01/01/2027
+// (signed from 01/01/2027). `book` starts from today's date, the rep can switch it, and the
+// internal PDF stores it. 2027: LightReach 1.80/1.70 for both REC + SolarEdge Nexis and Sirius +
+// IQ9N; Enfin 1.70/1.60 with no boost at all; Skylight no longer sold; Participate to be
+// confirmed (TBC_2027), so it has no number here on purpose.
+let book='2027';
+const REGIONS_BY={2026:{SFL:{lightreach:1.90,enfin:2.00,skylight:2.25,pch:2.20,tesla:2.20,teslapw3:2.10,affordable:1.90},
+               CFL:{lightreach:1.80,enfin:1.85,skylight:2.15,pch:2.10,tesla:2.10,teslapw3:2.00,affordable:1.80}},
+  2027:{SFL:{lightreach:1.80,enfin:1.70,tesla:2.20,teslapw3:2.10,affordable:1.90},
+        CFL:{lightreach:1.70,enfin:1.60,tesla:2.10,teslapw3:2.00,affordable:1.80}}};
+const NOT_SOLD={2026:[],2027:['skylight']};
+const notSold=k=>NOT_SOLD[book].includes(k);
+const isTBC=k=>book==='2027'&&k==='pch';
 // termMonths = contract length for the lease options. LightReach, Skylight and Enfin
 // run 25 years.
 //
@@ -441,7 +458,7 @@ let rateSel={};
 const BATT_PW3={lightreach:[13500,9500],skylight:[13500,9500],enfin:[13500,9500],pch:[13500,9500],tesla:null,teslapw3:[11000,9000],affordable:[13500,9500],cash:[13500,9500]};
 const BATT_NAME={pw3:'Powerwall 3',enphase:'Enphase IQ 10C'};
 // MITRX M405-L3H removed 2026-09-21: gone from the sheet and out of stock.
-const PANEL_NAME={base:'Base',qpeak:'Q.Peak DUO BLK 410',qtron:'Q.Tron BLK 430',mission:'Mission MSX10-435',rec:'REC 460W AA',
+const PANEL_NAME={base:'Base',qpeak:'Q.Peak DUO BLK 410',qtron:'Q.Tron BLK 430',mission:'Mission MSX10-435',rec:'REC 460W AA',rec470:'REC 470W AA',
   silfab:'Silfab SIL 440 QD DCB4 + Tesla Inverter',sirius:'Sirius ELNSM54M-HC-415 + Enphase IQ9N'};
 // Black Friday LightReach promo (Volt Dealer Support, 2026-11-17): contracts SIGNED 11/17-11/30.
 // Only LightReach, only these two combos; both are Domestic Content for 2027. NOT valid with the
@@ -455,13 +472,15 @@ const PANEL_NAME={base:'Base',qpeak:'Q.Peak DUO BLK 410',qtron:'Q.Tron BLK 430',
 // Adder Sheet 11/17/2026 (revised, shared 2026-12-07): the SFL LightReach disclaimer now reads
 // 11/17-12/15; CFL LightReach and Participate (both regions) still end 11/30. So the end date
 // is per financing company and region (PROMO_BF.to[k][region]).
-const PROMO_BF={from:'2026-11-17',to:{lightreach:{SFL:'2026-12-15',CFL:'2026-11-30'},pch:{SFL:'2026-11-30',CFL:'2026-11-30'}},
+// 2026-12-28: the 11/17 tab and the January bulletin now say 12/31 for every promo column, both
+// regions. The promo belongs to the 2026 price book, so it follows that switch, not the clock.
+const PROMO_BF={from:'2026-11-17',to:{lightreach:{SFL:'2026-12-31',CFL:'2026-12-31'},pch:{SFL:'2026-12-31',CFL:'2026-12-31'}},
   redline:{lightreach:{silfab:{SFL:1.75,CFL:1.65},sirius:{SFL:1.80,CFL:1.70}},
            pch:{silfab:{SFL:2.15,CFL:2.05}}}};
 const promoCombo=(k,p)=>!!PROMO_BF.redline[k]?.[p];
 function todayISO(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
-function promoTo(k){return PROMO_BF.to[k]?.[region]||'2026-11-30';}
-function promoActive(k){const t=todayISO();return t>=PROMO_BF.from&&t<=promoTo(k);}
+function promoTo(k){return PROMO_BF.to[k]?.[region]||'2026-12-31';}
+function promoActive(k){return book==='2026';}
 // "11/17-12/15" for the notes on the card.
 function promoWindow(k){const f=d=>d.slice(5,7)+'/'+d.slice(8,10);return f(PROMO_BF.from)+'-'+f(promoTo(k));}
 function promoRedline(k,p){if(!promoCombo(k,p)||!promoActive(k))return null;const v=PROMO_BF.redline[k][p][region];return v===undefined?null:v;}
@@ -518,12 +537,15 @@ function emptyV(v){return v==='—'||v===''||v==='$0'||v==='-$0';}
 // Jorge confirmed 2026-09-21 that row 5 governs, so REC is the base and carries no adder.
 // Adder Sheet 10/16/2026: LightReach's included panel moved to the Mission MSX10-435HN0B with
 // Enphase IQ9N (REC and Mission both stay "No adder" in that column).
-const BASE_PANEL={lightreach:'MISSION MSX10-435HN0B',pch:'REC 460W AA PURE-RX',
-                  enfin:'Q.Peak DUO BLK ML-G10.C1+/AC 410W',skylight:'MISSION MSX10-435HN0B'};
-function basePanelName(k){return BASE_PANEL[k]||'Hyundai HIS-S400YH (BK)';}
+const BASE_PANEL_BY={2026:{lightreach:'MISSION MSX10-435HN0B',pch:'REC 460W AA PURE-RX',
+                  enfin:'Q.Peak DUO BLK ML-G10.C1+/AC 410W',skylight:'MISSION MSX10-435HN0B'},
+  2027:{lightreach:'REC 460W AA PURE-RX',pch:'To be confirmed',
+        enfin:'Q.Peak DUO BLK ML-G10.C1+/AC 410W',skylight:'Not sold from 1/1/27'}};
+function basePanelName(k){return BASE_PANEL_BY[book][k]||'Hyundai HIS-S400YH (BK)';}
 // Sheet redline for the current region, or null when the sheet has no column for it (Cash).
 function sheetRedline(k,p){const pr=promoRedline(k,p);if(pr!==null)return pr.toFixed(2);
-  const v=REGIONS[region]?.[k];return (v===undefined)?null:v.toFixed(2);}
+  if(isTBC(k))return 'TBC';if(notSold(k))return 'N/A';
+  const v=REGIONS_BY[book][region]?.[k];return (v===undefined)?null:v.toFixed(2);}
 // Region switch has to refresh the hints on the cards already on screen.
 function refreshRedlineHints(){instances.forEach(({id,k})=>{const el=$('rl-'+id);
   if(el)el.placeholder=sheetRedline(k,$('panel-'+id)?.value)??'0.00';});}
@@ -539,7 +561,11 @@ const teslaInvPanel=p=>p==='silfab';
 // Tesla PW3 stay blank for the rep to type.
 const BATT_10C=[13300,7500];
 const BATT_10C_KEYS=['lightreach','enfin','skylight','pch'];
-function battDefault(k,type,p){
+// 2027 sheet: LightReach with REC + SolarEdge marks the 10C N/A (Sirius + Enphase keeps it). W is
+// the system size: a battery-only quote (W=0) has no SolarEdge inverter, so the 10C still applies.
+function battDefault(k,type,p,W){
+  if(isTBC(k))return [null,null];
+  if(book==='2027'&&k==='lightreach'&&type==='enphase'&&p!=='sirius'&&W>0)return null;
   if(teslaInvPanel(p)&&BATT_PW3[k]){return type==='enphase'?null:BATT_TESLA_INV;}
   if(type==='enphase'){if(k==='tesla')return null;return BATT_10C_KEYS.includes(k)?BATT_10C:[null,null];}
   return BATT_PW3[k];}
@@ -550,7 +576,7 @@ function battDefault(k,type,p){
 // PENDING: in CFL the Mission purchase adders sit on an orphan row (64) left behind when the
 // MITRX row was deleted; $0.20 is carried over from the 08/19 sheet and matches that row.
 // Jorge is reissuing the sheet — re-check this line against it.
-const PANEL_ADDER={
+const PANEL_ADDER_BY={2026:{
   SFL:{qtron  :{lightreach:null,enfin:0.05,skylight:null,pch:0.05,tesla:null,teslapw3:null,affordable:null,cash:null},
        mission:{lightreach:0,   enfin:null,skylight:0,   pch:null,tesla:0.10,teslapw3:0.10,affordable:0.15,cash:0.15},
        rec    :{lightreach:0,   enfin:null,skylight:null,pch:0,   tesla:0.20,teslapw3:0.20,affordable:0.20,cash:0.20},
@@ -562,11 +588,28 @@ const PANEL_ADDER={
        rec    :{lightreach:0,   enfin:null,skylight:null,pch:0,   tesla:0.20,teslapw3:0.20,affordable:0.20,cash:0.20},
        qpeak  :{lightreach:null,enfin:0,   skylight:null,pch:0,   tesla:null,teslapw3:null,affordable:null,cash:null},
        silfab :{lightreach:0,   enfin:null,skylight:null,pch:0,   tesla:null,teslapw3:null,affordable:null,cash:null},
-       sirius :{lightreach:0,   enfin:null,skylight:null,pch:null,tesla:null,teslapw3:null,affordable:null,cash:null}}};
+       sirius :{lightreach:0,   enfin:null,skylight:null,pch:null,tesla:null,teslapw3:null,affordable:null,cash:null}}},
+ // Adder Sheet 01/01/2027. Participate has numbers only in SFL, from its Non-Domestic column
+ // (REC is that column's included panel -> $0); the Domestic Content columns are to be confirmed.
+ 2027:{
+  SFL:{qtron  :{lightreach:null,enfin:0.05,skylight:null,pch:0.05,tesla:null,teslapw3:null,affordable:null,cash:null},
+       mission:{lightreach:null,enfin:null,skylight:null,pch:null,tesla:0.1,teslapw3:0.1,affordable:0.15,cash:0.15},
+       rec    :{lightreach:0,enfin:null,skylight:null,pch:0,tesla:0.2,teslapw3:0.2,affordable:0.2,cash:0.2},
+       rec470 :{lightreach:0.05,enfin:null,skylight:null,pch:null,tesla:null,teslapw3:null,affordable:null,cash:null},
+       qpeak  :{lightreach:null,enfin:0,skylight:null,pch:0,tesla:null,teslapw3:null,affordable:null,cash:null},
+       silfab :{lightreach:null,enfin:null,skylight:null,pch:null,tesla:null,teslapw3:null,affordable:null,cash:null},
+       sirius :{lightreach:0,enfin:null,skylight:null,pch:null,tesla:null,teslapw3:null,affordable:null,cash:null}},
+  CFL:{qtron  :{lightreach:null,enfin:0.05,skylight:null,pch:null,tesla:null,teslapw3:null,affordable:null,cash:null},
+       mission:{lightreach:null,enfin:null,skylight:null,pch:null,tesla:0.2,teslapw3:0.2,affordable:0.2,cash:0.2},
+       rec    :{lightreach:0,enfin:null,skylight:null,pch:null,tesla:0.2,teslapw3:0.2,affordable:0.2,cash:0.2},
+       rec470 :{lightreach:0.05,enfin:null,skylight:null,pch:null,tesla:null,teslapw3:null,affordable:null,cash:null},
+       qpeak  :{lightreach:null,enfin:0,skylight:null,pch:null,tesla:null,teslapw3:null,affordable:null,cash:null},
+       silfab :{lightreach:null,enfin:null,skylight:null,pch:null,tesla:null,teslapw3:null,affordable:null,cash:null},
+       sirius :{lightreach:0,enfin:null,skylight:null,pch:null,tesla:null,teslapw3:null,affordable:null,cash:null}}}};
 function panelRate(k,p){
   if(p==='base')return{r:0,ok:true};
-  const row=PANEL_ADDER[region]?.[p];
-  if(!row)return{r:0,ok:true};
+  const row=PANEL_ADDER_BY[book][region]?.[p];
+  if(!row)return{r:0,ok:false};
   const v=row[k];
   return (v===null||v===undefined)?{r:0,ok:false}:{r:v,ok:true};}
 function roofRate(k,s){if(s==='shingle')return 0;const incl=(k==='tesla'||k==='teslapw3');if(s==='tile')return incl?0:0.10;if(s==='flat')return incl?0:0.12;return 0;}
@@ -606,7 +649,7 @@ function detailFields(id){
   <div class="vlt-grid">
     <div class="vlt-fld"><label class="vlt-lbl">System size (kW)</label><input class="vlt-num" type="number" id="size-${id}" value="11.61" step="0.01" min="0"></div>
     <div class="vlt-fld"><label class="vlt-lbl">Offset (%)</label><input class="vlt-num" type="number" id="offset-${id}" step="1" placeholder="e.g. 95"></div>
-    <div class="vlt-fld"><label class="vlt-lbl">Panel</label>${sel('panel',[['base','Base included'],['qpeak','Q.Peak DUO BLK 410'],['qtron','Q.Tron BLK 430'],['mission','Mission MSX10-435'],['rec','REC 460W AA'],['silfab','Silfab 440 + Tesla (LightReach / Participate)'],['sirius','Sirius 415 + IQ9N (LightReach)']],'base')}</div>
+    <div class="vlt-fld"><label class="vlt-lbl">Panel</label>${sel('panel',[['base','Base included'],['qpeak','Q.Peak DUO BLK 410'],['qtron','Q.Tron BLK 430'],['mission','Mission MSX10-435'],['rec','REC 460W AA'],['rec470','REC 470W AA (LightReach, from 1/1/27)'],['silfab','Silfab 440 + Tesla (LightReach / Participate)'],['sirius','Sirius 415 + IQ9N (LightReach)']],'base')}</div>
     <div class="vlt-fld"><label class="vlt-lbl">Mount</label>${sel('mount',[['rooftop','Rooftop'],['ground','Ground Mount']],'rooftop')}</div>
     <div class="vlt-fld" id="surfWrap-${id}"><label class="vlt-lbl">Surface</label>${sel('surface',[['shingle','Shingle'],['tile','Tile'],['flat','Flat']],'shingle')}</div>
     <div class="vlt-fld" id="mixWrap-${id}"><label class="vlt-lbl">Mixed roof</label><label style="display:flex;align-items:center;gap:6px;font-size:12px;height:30px;cursor:pointer"><input type="checkbox" id="mixchk-${id}"> kW per surface</label></div>
@@ -699,7 +742,7 @@ function buildCard(inst){
       </span>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;align-items:end;margin-bottom:10px">
-      <div><label class="vlt-lbl">Redline $/W</label><input type="number" step="0.01" id="rl-${id}" class="vlt-num" placeholder="${sheetRedline(k)??'0.00'}" title="Adder Sheet 11/17/2026 redline for this option and region. Shown as a hint only — type the value you are actually using."></div>
+      <div><label class="vlt-lbl">Redline $/W</label><input type="number" step="0.01" id="rl-${id}" class="vlt-num" placeholder="${sheetRedline(k)??'0.00'}" title="Adder Sheet redline for this option, signing date and region. Shown as a hint only — type the value you are actually using."></div>
       <div><label class="vlt-lbl">Contract $/W (Lender)</label><input type="number" step="0.01" id="ct-${id}" class="vlt-num" value="3.50"></div>
       ${financedOpt?`<div style="grid-column:span 2"><label class="vlt-lbl">Finance Co.</label><select id="co-${id}">${FINCO.map(f=>`<option>${f}</option>`).join('')}</select></div><div><label class="vlt-lbl">DF %</label><input type="number" step="0.01" id="df-${id}" class="vlt-num" value="0"></div><div><label class="vlt-lbl">Term (months)</label><input type="number" step="1" id="term-${id}" class="vlt-num" value="0"></div><div><label class="vlt-lbl">Rate %</label><input type="number" step="0.01" id="tasa-${id}" class="vlt-num" value="0"></div>`
             +`<div id="rsWrap-${id}" style="grid-column:1/-1;display:none;border-top:0.5px solid var(--color-border-tertiary);margin-top:6px;padding-top:10px">
@@ -886,7 +929,7 @@ function buildChips(){
   lbl.style.cssText='font-size:11px;color:var(--color-text-tertiary);align-self:center;margin-right:4px';
   lbl.textContent='Add option:';c.appendChild(lbl);
   OPTIONS.forEach(o=>{
-    const b=document.createElement('button');b.className='vlt-chip';
+    const b=document.createElement('button');b.className='vlt-chip';b.dataset.k=o.k;
     b.innerHTML=`<i class="ti ti-plus" aria-hidden="true"></i>${o.n}`;
     b.title=`Add ${o.n}`;
     b.addEventListener('click',()=>addInst(o.k));
@@ -895,7 +938,7 @@ function buildChips(){
 
 function fillBattRedline(id){
   const k=instances.find(x=>x.id===id)?.k;if(!k)return;
-  const t=$('battType-'+id)?.value;const d=battDefault(k,t,$('panel-'+id)?.value);
+  const t=$('battType-'+id)?.value;const d=battDefault(k,t,$('panel-'+id)?.value,parseFloat($('size-'+id)?.value)||0);
   const r1=$('br1-'+id),rA=$('brA-'+id);if(!r1)return;
   $('bname-'+id).textContent=BATT_NAME[t];
   if(d===null){r1.value='';rA.value='';}
@@ -1006,7 +1049,10 @@ function calc(){
     const contract=parseFloat($('ct-'+id)?.value)||0;
     const notes=[];const pr=panelRate(k,cfg.panel);if(!pr.ok)notes.push('Panel N/A for this option');
     {const rlEl=$('rl-'+id);if(rlEl)rlEl.placeholder=sheetRedline(k,cfg.panel)??'0.00';}
-    if(promoCombo(k,cfg.panel)){
+    if(notSold(k))notes.push(o.n+' is not sold on contracts signed from 01/01/2027');
+    if(isTBC(k)&&!redline&&W>0)notes.push('Commission NOT valid: no redline entered');
+    if(isTBC(k))notes.push('Participate from 01/01/2027: Domestic Content equipment and redline TO BE CONFIRMED — do not assume a redline'+(region==='SFL'?'. Only published price: Non-Domestic REC 460W + Tesla inverter $2.20/W (SFL)':''));
+    if(book==='2026'&&promoCombo(k,cfg.panel)){
       const pv=promoRedline(k,cfg.panel);
       if(pv!==null)notes.push('Black Friday '+o.n+': redline $'+pv.toFixed(2)+'/W '+region+' (signed '+promoWindow(k)+', Domestic Content 2027'+(k==='lightreach'?'; also Eminded, no extra -$0.05':'')+'). NOT valid with the gift card promo or a Volt-paid referral -> regular redline. Adders charged separately');
       else notes.push('Black Friday promo not active today ('+promoWindow(k)+') — use the regular Adder Sheet redline');
@@ -1023,7 +1069,7 @@ function calc(){
     const adderCarve=adder23; // the full adder is subtracted from commission (no partial carve); Contract x W is already the all-in price
     const adderResidual=0;
     let battPriceThis=0,battComm=0,battTxt='$0',battNA=false;
-    if(cfg.battQty>0){const d=battDefault(k,cfg.battType,cfg.panel);
+    if(cfg.battQty>0){const d=battDefault(k,cfg.battType,cfg.panel,W);
       // Adder Sheet: the Tesla Program column carries N/A for Powerwall 3 and for the battery
       // cap — batteries on a Tesla project go through the Tesla Powerwall 3 option instead.
       // The price typed here is then NOT charged and NOT paid: it drops out of both cash and
@@ -1031,7 +1077,7 @@ function calc(){
       // kept printing "Battery price $36,000" as if it counted, so the quote looked fine and
       // was silently missing the battery. battNA makes it loud everywhere.
       if(cfg.battType==='pw3'&&d===null){battNA=true;battTxt='N/A';notes.push('Powerwall 3 N/A for '+o.n+' — quote the battery under Tesla Powerwall 3');}
-      else if(cfg.battType==='enphase'&&d===null){battNA=true;battTxt='N/A';notes.push(k==='tesla'?'Enphase 10C N/A for '+o.n+' — quote the battery under Tesla Powerwall 3':'Enphase 10C N/A with Silfab + Tesla inverter — use Powerwall 3');}
+      else if(cfg.battType==='enphase'&&d===null){battNA=true;battTxt='N/A';notes.push(k==='tesla'?'Enphase 10C N/A for '+o.n+' — quote the battery under Tesla Powerwall 3':'Enphase 10C N/A with '+(cfg.panel==='silfab'?'Silfab + Tesla inverter':'REC + SolarEdge')+' — use Powerwall 3');}
       else{battPriceThis=cfg.battPrice;const r1=parseFloat($('br1-'+id)?.value),rA=parseFloat($('brA-'+id)?.value);
         if(isNaN(r1)){battTxt='—';notes.push('Ingresa redline de bateria');}
         else{const rAv=isNaN(rA)?r1:rA;const redlineTot=r1+(cfg.battQty-1)*rAv;battComm=battPriceThis-redlineTot;battTxt=money(battComm);}}}
@@ -1168,7 +1214,8 @@ function calc(){
       rebateCapExceeded,rebateCap,
       solarCapExceeded:W>0&&((cash-adder23-otrosFull-battPriceThis)/W)>SOLAR_PRICE_CAP,
       solarEffectiveWatt:W>0?((cash-adder23-otrosFull-battPriceThis)/W):0};
-    if(comm>best){best=comm;bestId=id;}
+    // Participate 2027 has no published redline: left blank it would compute as $0/W and win.
+    if(comm>best&&!(isTBC(k)&&!redline&&!battOnly)){best=comm;bestId=id;}
   });
   instances.forEach(inst=>{const {id}=inst;const r=res[id];if(!r)return;
     updateMixNote(id);
@@ -1293,7 +1340,7 @@ function onChange(e){const id=e.target.id||'';
   else if(parts[0]==='battQty'){syncOptBatt(suffix);}
   else if(parts[0]==='battType'){fillBattRedline(suffix);}
   else if(parts[0]==='panel'){const r1=$('br1-'+suffix)?.value,rA=$('brA-'+suffix)?.value;
-    const pair=r1+'/'+rA;if(['/','13500/9500','11000/9000'].includes(pair))fillBattRedline(suffix);}
+    const pair=r1+'/'+rA;if(['/','13500/9500','11000/9000','13300/7500'].includes(pair))fillBattRedline(suffix);}
   else if(parts[0]==='co'){const k=suffix;const bs=$('co-'+k)?.value==='Sungage Brightstart';if($('p2w-'+k))$('p2w-'+k).style.display=bs?'block':'none';if($('p1w-'+k))$('p1w-'+k).querySelector('label').textContent=bs?'Months 1-36 payment (ref.)':'Monthly payment (ref.)';delete rateSel[k];syncRateSheet(k);}
   else if(parts[0]==='plend'){pchSyncLender(suffix,true);}
   else if(parts[0]==='psgP'){pchFillTerms(suffix);delete psgManual[suffix];}
@@ -1362,7 +1409,7 @@ function cardSnapshot(id,k){
   return {k,f,rs:!!rateSel[id],man:!!psgManual[id],offAuto:$('offset-'+id)?.dataset.auto||''};
 }
 function encodeCardState(){
-  const s={v:1,region,cards:instances.map(({id,k})=>cardSnapshot(id,k))};
+  const s={v:1,region,book,cards:instances.map(({id,k})=>cardSnapshot(id,k))};
   return STATE_TAG+btoa(unescape(encodeURIComponent(JSON.stringify(s))));
 }
 function decodeCardState(kw){
@@ -1463,6 +1510,8 @@ function parsePDFText(text, filename, state){
   if(prevPermits) $('projPrevPermits').value=prevPermits;
   if(auroraUrl) $('projAuroraUrl').value=auroraUrl;
   setRegion(regCode);
+  // PDFs made before the price books existed carry 2026 pricing.
+  setBook(state&&state.book==='2027'?'2027':(/Adder Sheet:\s*01\/01\/2027/.test(lines.slice(0,8).join(' '))?'2027':'2026'));
 
   // Rebuild instances
   const manual=[];   // fields the PDF cannot carry back; surfaced to the rep at the end
@@ -1698,7 +1747,7 @@ function genPDF(mode){
       // PDF header stays the short option name: "Participate & Sungage" wraps onto two lines
       // once there are 4-5 columns, and a wrapped header cell made the importer drop the whole
       // column. The lender travels in "Finance Co. / Escalator" and "Lender finances".
-      return{opcion:o.n,tipo:r.battOnly?'Battery only':optTypeLabel(o),battery_only:!!r.battOnly,tamano_kw:c.kw,offset:r.offTxt,produccion_kwh:c.prodKwh>0?kwhTxt(c.prodKwh):null,consumo_kwh:c.consKwh>0?kwhTxt(c.consKwh):null,panel:r.battOnly?'N/A':panelDisplay(k,c.panel),montaje:r.battOnly?'N/A':MOUNT_NAME[c.mount],
+      return{opcion:o.n,_best:id===lastBest,tipo:r.battOnly?'Battery only':optTypeLabel(o),battery_only:!!r.battOnly,tamano_kw:c.kw,offset:r.offTxt,produccion_kwh:c.prodKwh>0?kwhTxt(c.prodKwh):null,consumo_kwh:c.consKwh>0?kwhTxt(c.consKwh):null,panel:r.battOnly?'N/A':panelDisplay(k,c.panel),montaje:r.battOnly?'N/A':MOUNT_NAME[c.mount],
         superficie:(r.battOnly||c.mount==='ground')?'N/A':(surfaceLabel(c)+(c.mixMismatch?(' ! '+c.mixTotal.toFixed(2)+' kW vs '+c.kw.toFixed(2)+' kW'):'')),
         adder_tamano:sizeCell(r),
         adder_panel:r.panelAmt>0?(PANEL_NAME[c.panel]+' '+money(r.panelAmt)):null,
@@ -1761,6 +1810,17 @@ function genPDF(mode){
 }
 
 // --- INIT ---
+// Price book switch: refresh hints, hide what is no longer sold, and re-derive battery redlines
+// that are still the sheet's own defaults (a redline typed by the rep is left alone).
+function setBook(b){
+  if(b!=='2026'&&b!=='2027')return false;
+  const defs=['/','13500/9500','11000/9000','13300/7500'];
+  book=b;
+  document.querySelectorAll('#bookSeg button').forEach(x=>x.classList.toggle('on',x.dataset.b===b));
+  OPTIONS.forEach(o=>{const off=notSold(o.k);
+    document.querySelectorAll('.vlt-chip[data-k="'+o.k+'"]').forEach(c=>c.style.display=off?'none':'');});
+  instances.forEach(({id})=>{if(defs.includes($('br1-'+id)?.value+'/'+$('brA-'+id)?.value))fillBattRedline(id);});
+  refreshRedlineHints();return true;}
 function setRegion(code){if(code==='NFL')code='CFL';if(code!=='SFL'&&code!=='CFL')return false;region=code;document.querySelectorAll('#regSeg button').forEach(x=>x.classList.toggle('on',x.dataset.r===code));refreshRedlineHints();return true;}
 
 // Branch Lookup hands off through sessionStorage, which is PER TAB. That works when
@@ -1831,9 +1891,11 @@ function loadHandoff(){
 
 // Start empty: no cards until the user picks a lender chip.
 buildChips();
+setBook(todayISO()>='2027-01-01'?'2027':'2026');
 updateEmptyState();
 calc();
 
+document.getElementById('bookSeg').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{setBook(b.dataset.b);calc();}));
 document.getElementById('regSeg').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{setRegion(b.dataset.r);calc();}));
 document.getElementById('pdfBtn').addEventListener('click',()=>genPDF('internal'));
 document.getElementById('pdfClientBtn').addEventListener('click',()=>genPDF('client'));
@@ -2448,8 +2510,8 @@ function renderClientPDF(p,client){
   const regionName={SFL:'South Florida',CFL:'Central Florida',NFL:'North Florida'}[p.region]||p.region||'';
   const title=(p.direccion&&p.direccion.trim())?p.direccion.trim():(client?'Solar Proposal Comparison':'Commission Comparison');
   const today=p.generado;
-  let bi=0;for(let i=1;i<n;i++)if(ops[i].comision_total>ops[bi].comision_total)bi=i;
-  const showStar=!client&&n>1;   // the star ranks by commission: internal only
+  const bi=ops.findIndex(o=>o._best);   // same winner as the screen
+  const showStar=!client&&n>1&&bi>=0;   // the star ranks by commission: internal only
   const M=v=>{if(v===null||v===undefined)return null;const x=Math.round(v);return (x<0?'-$':'$')+Math.abs(x).toLocaleString('en-US');};
   const empt=v=>v===null||v===undefined||v===''||v==='—'||v==='N/A';
   const clean=s=>String(s).replace(/—/g,'-').replace(/×/g,'x');
@@ -2498,7 +2560,7 @@ function renderClientPDF(p,client){
   doc.setFont('helvetica','bold');doc.setFontSize(16);doc.setTextColor(26,26,26);try{if(VOLT_LOGO_PRINT)doc.addImage(VOLT_LOGO_PRINT,'JPEG',36,22,LOGO_W,LOGO_H);}catch(e){}
   doc.text(clean(client?scrubForClient(title)||'Solar Proposal Comparison':title),36,32+LOGO_H+14);
   doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(107,114,128);
-  const sp=[];if(client)sp.push('Client copy');if(p.branch&&p.branch.trim())sp.push('Branch: '+p.branch.trim());if(regionName)sp.push('Region: '+regionName);sp.push('Generated: '+today);if(showStar)sp.push('* highest commission');
+  const sp=[];if(client)sp.push('Client copy');if(p.branch&&p.branch.trim())sp.push('Branch: '+p.branch.trim());if(regionName)sp.push('Region: '+regionName);sp.push('Generated: '+today);if(!client)sp.push('Adder Sheet: '+(book==='2027'?'01/01/2027':'11/17/2026'));if(showStar)sp.push('* highest commission');
   const hdr=s=>client?scrubForClient(s):s;   // every header string of the client copy goes through the detector
   doc.text(hdr(sp.join('   -   ')),36,32+LOGO_H+30);
   let _sy=32+LOGO_H+44;
